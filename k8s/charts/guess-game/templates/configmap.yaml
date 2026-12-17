@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "guess-game.configMapName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "guess-game.labels" . | nindent 4 }}
+data:
+  FLASK_APP: {{ .Values.backend.config.flaskApp | quote }}
+  FLASK_DB_TYPE: {{ .Values.backend.config.dbType | quote }}
+  FLASK_DB_HOST: {{ include "guess-game.postgresHostFqdn" . | quote }}
+  FLASK_DB_PORT: {{ .Values.postgres.service.port | quote }}
+  FLASK_DB_POOL_MIN: {{ .Values.backend.config.dbPoolMin | quote }}
+  FLASK_DB_POOL_MAX: {{ .Values.backend.config.dbPoolMax | quote }}
+  FLASK_DB_CONNECT_TIMEOUT: {{ .Values.backend.config.dbConnectTimeout | quote }}
+  BACKEND_HOST: {{ include "guess-game.backendHostFqdn" . | quote }}
+  BACKEND_PORT: {{ .Values.backend.service.port | quote }}
+

@@ -1,0 +1,16 @@
+node_modules
+build
+coverage
+cypress
+
+.git
+.idea
+.vscode
+
+.env
+.env.*
+*.log
+README.md
+
+npm-debug.log*
+yarn-error.log*

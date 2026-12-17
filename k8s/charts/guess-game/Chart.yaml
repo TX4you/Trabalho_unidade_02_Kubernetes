@@ -1,0 +1,7 @@
+apiVersion: v2
+name: guess-game
+description: Helm Chart para a aplicacao Guess Game (React + NGINX, Flask + HPA e PostgreSQL 16) em Kubernetes/K3D.
+type: application
+version: 1.0.0
+appVersion: "2.0.0"
+

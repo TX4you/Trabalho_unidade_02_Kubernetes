@@ -1,0 +1,92 @@
+# ==================================================
+# Python - Ambientes virtuais e caches
+# ==================================================
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+/bin/
+
+# ==================================================
+# Frontend / Node.js
+# ==================================================
+node_modules/
+frontend/build/
+frontend/coverage/
+frontend/dist/
+*.log
+
+# ==================================================
+# Bancos de dados locais
+# ==================================================
+/db/
+*.sqlite
+*.sqlite3
+*.db
+
+# ==================================================
+# Credenciais e configuracoes locais
+# ==================================================
+.env
+.env.*
+!.env.example
+
+*.secret.yaml
+*.secret.yml
+*values-local*.yaml
+*values-homolog*.yaml
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+id_rsa
+id_ed25519
+credentials.json
+secrets.json
+.kube/
+kubeconfig
+kubeconfig.yaml
+
+# ==================================================
+# Documentacao interna e evidencias brutas
+# ==================================================
+docs/relatorios/
+docs/evidencias/raw/
+docs/TRANSFERENCIA_DEV_HOMOLOG.md
+Enunciado.txt
+
+# ==================================================
+# Artefatos Helm
+# ==================================================
+*.tgz
+
+# ==================================================
+# IDEs e editores
+# ==================================================
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ==================================================
+# Arquivos do sistema operacional
+# ==================================================
+.DS_Store
+Thumbs.db
+
+# ==================================================
+# Arquivos legados locais
+# ==================================================
+Dockerfile-front-local
+Dockerfile-otel
+Dockerfile-no-otel
+docker-compose-local.yaml

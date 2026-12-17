@@ -1,0 +1,157 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "guess-game.backendFullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "guess-game.componentLabels" (dict "root" . "component" "backend") | nindent 4 }}
+spec:
+  {{- if not .Values.backend.hpa.enabled }}
+  replicas: {{ .Values.backend.replicaCount }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: {{ .Values.backend.strategy.maxUnavailable }}
+      maxSurge: {{ .Values.backend.strategy.maxSurge }}
+  selector:
+    matchLabels:
+      {{- include "guess-game.componentSelectorLabels" (dict "root" . "component" "backend") | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if not .Values.postgres.auth.existingSecret }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+      labels:
+        {{- include "guess-game.componentLabels" (dict "root" . "component" "backend") | nindent 8 }}
+    spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ include "guess-game.image" (dict "root" . "image" .Values.postgres.image) | quote }}
+          imagePullPolicy: {{ include "guess-game.imagePullPolicy" (dict "root" . "image" .Values.postgres.image) }}
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: FLASK_DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_DB_HOST
+            - name: FLASK_DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_DB_PORT
+            - name: FLASK_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "guess-game.secretName" . }}
+                  key: {{ .Values.postgres.auth.secretKeys.database }}
+            - name: FLASK_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "guess-game.secretName" . }}
+                  key: {{ .Values.postgres.auth.secretKeys.username }}
+          command:
+            - sh
+            - -c
+            - |
+              timeout={{ .Values.backend.initWaitTimeoutSeconds }}
+              start_ts=$(date +%s)
+              interval=2
+              until pg_isready -t 5 -h "$FLASK_DB_HOST" -p "$FLASK_DB_PORT" -U "$FLASK_DB_USER" -d "$FLASK_DB_NAME"; do
+                now_ts=$(date +%s)
+                if [ $((now_ts - start_ts)) -ge "$timeout" ]; then
+                  echo "ERROR: PostgreSQL nao ficou disponivel apos ${timeout}s." >&2
+                  exit 1
+                fi
+                sleep "$interval"
+              done
+          resources:
+            {{- toYaml .Values.backend.initContainer.resources | nindent 12 }}
+      containers:
+        - name: backend
+          image: {{ include "guess-game.image" (dict "root" . "image" .Values.backend.image) | quote }}
+          imagePullPolicy: {{ include "guess-game.imagePullPolicy" (dict "root" . "image" .Values.backend.image) }}
+          securityContext:
+            allowPrivilegeEscalation: false
+          ports:
+            - name: http
+              containerPort: 5000
+              protocol: TCP
+          env:
+            - name: FLASK_APP
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_APP
+            - name: FLASK_DB_TYPE
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_DB_TYPE
+            - name: FLASK_DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_DB_HOST
+            - name: FLASK_DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_DB_PORT
+            - name: FLASK_DB_POOL_MIN
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_DB_POOL_MIN
+            - name: FLASK_DB_POOL_MAX
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_DB_POOL_MAX
+            - name: FLASK_DB_CONNECT_TIMEOUT
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "guess-game.configMapName" . }}
+                  key: FLASK_DB_CONNECT_TIMEOUT
+            - name: FLASK_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "guess-game.secretName" . }}
+                  key: {{ .Values.postgres.auth.secretKeys.database }}
+            - name: FLASK_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "guess-game.secretName" . }}
+                  key: {{ .Values.postgres.auth.secretKeys.username }}
+            - name: FLASK_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "guess-game.secretName" . }}
+                  key: {{ .Values.postgres.auth.secretKeys.password }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.backend.probes.startup.path }}
+              port: http
+            periodSeconds: {{ .Values.backend.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.backend.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.backend.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.backend.probes.liveness.path }}
+              port: http
+            periodSeconds: {{ .Values.backend.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.backend.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.backend.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.backend.probes.readiness.path }}
+              port: http
+            periodSeconds: {{ .Values.backend.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.backend.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.backend.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}

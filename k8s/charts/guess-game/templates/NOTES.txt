@@ -1,0 +1,24 @@
+Guess Game instalado com sucesso!
+
+Release:   {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+
+1. Acesso ao Frontend:
+{{- if eq .Values.frontend.service.type "NodePort" }}
+   - Via K3D (com mapeamento 8080:{{ .Values.frontend.service.nodePort }}): http://localhost:8080
+   - NodePort configurado no cluster: {{ .Values.frontend.service.nodePort }}
+{{- else }}
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "guess-game.frontendFullname" . }} 8080:{{ .Values.frontend.service.port }}
+{{- end }}
+
+2. Verificacao dos recursos:
+   kubectl -n {{ .Release.Namespace }} get pods,svc,hpa,pvc
+
+3. Verificacao de saude via proxy NGINX:
+   curl -i http://localhost:8080/api/health
+   curl -i http://localhost:8080/api/health/ready
+
+4. Persistencia PostgreSQL:
+   O PVC criado pelo StatefulSet ({{ include "guess-game.postgresFullname" . }}) e retido apos `helm uninstall` para evitar perda acidental de dados.
+   Alterar a senha no Secret nao modifica automaticamente a senha de um banco ja inicializado em PVC existente.
+
